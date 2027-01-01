@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "com.cyberbits.defcon"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.cyberbits.defcon"
