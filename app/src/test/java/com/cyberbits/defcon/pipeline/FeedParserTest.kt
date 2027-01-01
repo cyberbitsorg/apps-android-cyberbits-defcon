@@ -15,8 +15,21 @@ class FeedParserTest {
         assertEquals(2, items.size)
         assertEquals("Sample RSS Title 1", items[0].title)
         assertEquals("https://example.com/post-1", items[0].url)
-        assertTrue(items[0].summary.contains("&"))
+        assertEquals("Summary one with & entity.", items[0].summary)
         assertTrue(items[0].categories.contains("security"))
+    }
+
+    @Test fun keepsWhitespaceAroundEntityReferences() {
+        // SAX reports the text around an entity in separate callbacks; the spaces must survive.
+        val body = """
+            <?xml version="1.0"?><rss version="2.0"><channel><item>
+            <title>AI &amp; security &#8217;D&#8217;</title><link>https://example.com/x</link><guid>https://example.com/x</guid>
+            <pubDate>Tue, 10 Sep 2024 12:00:00 +0000</pubDate><category>AI &amp; security</category>
+            </item></channel></rss>
+        """.trimIndent()
+        val item = FeedParser.parseXml(FeedSource.HACKREAD, body).single()
+        assertEquals("AI & security ’D’", item.title)
+        assertEquals(listOf("AI & security"), item.categories)
     }
 
     @Test fun parsesAtom() {

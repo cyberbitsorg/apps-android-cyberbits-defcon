@@ -92,84 +92,87 @@ object FeedParser {
         override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
             InputSource(StringReader(""))
 
-        private var current = ""
         private var isAtom = false
         private var inItem = false
 
-        private var title = StringBuilder()
-        private var link = StringBuilder()
-        private var guid = StringBuilder()
-        private var summary = StringBuilder()
-        private var pubDate = StringBuilder()
+        // SAX reports one text node in several characters() calls (at entities and buffer
+        // boundaries), so text is accumulated raw per element and trimmed only once it ends.
+        private val text = StringBuilder()
+
+        private var title = ""
+        private var link = ""
+        private var guid = ""
+        private var summary = ""
+        private var publishedDate = ""
         private val categories = mutableListOf<String>()
         private var pendingAtomLink = ""
 
         override fun startElement(uri: String?, localName: String?, qName: String, attributes: Attributes) {
-            current = qName.lowercase(Locale.US)
-            if (current == "feed") isAtom = true
-            if (current == "item" || current == "entry") {
-                inItem = true
-                title = StringBuilder(); link = StringBuilder(); guid = StringBuilder()
-                summary = StringBuilder(); pubDate = StringBuilder()
-                categories.clear()
-                pendingAtomLink = ""
-            }
-            if (inItem && isAtom && current == "link") {
-                val href = attributes.getValue("href")
-                if (!href.isNullOrEmpty()) pendingAtomLink = href
-            }
-            if (inItem && current == "category") {
-                val term = attributes.getValue("term")
-                if (!term.isNullOrEmpty()) categories.add(term)
+            val name = qName.lowercase(Locale.ENGLISH)
+            text.setLength(0)
+            when {
+                name == "feed" -> isAtom = true
+                name == "item" || name == "entry" -> {
+                    inItem = true
+                    title = ""; link = ""; guid = ""; summary = ""; publishedDate = ""
+                    categories.clear()
+                    pendingAtomLink = ""
+                }
+                inItem && isAtom && name == "link" -> {
+                    val href = attributes.getValue("href")
+                    if (!href.isNullOrEmpty()) pendingAtomLink = href
+                }
+                inItem && name == "category" -> {
+                    val term = attributes.getValue("term")
+                    if (!term.isNullOrEmpty()) categories.add(term)
+                }
             }
         }
 
         override fun characters(ch: CharArray, start: Int, length: Int) {
-            if (!inItem) return
-            val s = String(ch, start, length).trim()
-            if (s.isEmpty()) return
-            when (current) {
-                "title" -> title.append(s)
-                "link" -> if (!isAtom) link.append(s)
-                "guid", "id" -> guid.append(s)
-                "description", "summary", "content:encoded", "content" -> summary.append(s)
-                "pubdate", "published", "updated" -> if (pubDate.isEmpty()) pubDate.append(s)
-                "category" -> categories.add(s)
-            }
+            if (inItem) text.append(ch, start, length)
         }
 
         override fun endElement(uri: String?, localName: String?, qName: String) {
-            val lower = qName.lowercase(Locale.US)
-            if (lower == "item" || lower == "entry") {
-                if (inItem) {
-                    var linkStr = link.toString()
-                    if (isAtom && linkStr.isEmpty()) linkStr = pendingAtomLink
-                    var guidStr = guid.toString()
-                    if (guidStr.isEmpty()) guidStr = linkStr
-                    val titleStr = title.toString().trim()
-                    val pubDateStr = pubDate.toString().trim()
-
-                    if (titleStr.isNotEmpty() && linkStr.isNotEmpty() && guidStr.isNotEmpty()) {
-                        val publishedAt = if (isAtom) parseIso8601(pubDateStr) else parseRfc822(pubDateStr)
-                        if (publishedAt != null) {
-                            articles.add(
-                                RawArticle(
-                                    guid = guidStr,
-                                    title = titleStr.htmlStripped(),
-                                    summary = summary.toString().trim().htmlStripped(),
-                                    url = linkStr,
-                                    source = source,
-                                    publishedAt = publishedAt,
-                                    categories = categories.toList(),
-                                )
-                            )
-                        }
+            val name = qName.lowercase(Locale.ENGLISH)
+            if (inItem) {
+                when (name) {
+                    "item", "entry" -> finishItem()
+                    "title" -> title = text.trim()
+                    "link" -> if (!isAtom) link = text.trim()
+                    "guid", "id" -> guid = text.trim()
+                    "description", "summary", "content:encoded", "content" -> summary = text.trim()
+                    "pubdate", "published", "updated" -> if (publishedDate.isEmpty()) publishedDate = text.trim()
+                    "category" -> {
+                        val term = text.trim()
+                        if (term.isNotEmpty()) categories.add(term)
                     }
-                    inItem = false
                 }
             }
-            current = ""
+            text.setLength(0)
         }
+
+        private fun finishItem() {
+            val url = if (isAtom && link.isEmpty()) pendingAtomLink else link
+            val id = guid.ifEmpty { url }
+            val publishedAt = if (isAtom) parseIso8601(publishedDate) else parseRfc822(publishedDate)
+            if (title.isNotEmpty() && url.isNotEmpty() && id.isNotEmpty() && publishedAt != null) {
+                articles.add(
+                    RawArticle(
+                        guid = id,
+                        title = title.htmlStripped(),
+                        summary = summary.htmlStripped(),
+                        url = url,
+                        source = source,
+                        publishedAt = publishedAt,
+                        categories = categories.toList(),
+                    )
+                )
+            }
+            inItem = false
+        }
+
+        private fun StringBuilder.trim() = toString().trim()
     }
 }
 
