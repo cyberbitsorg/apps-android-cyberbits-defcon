@@ -26,7 +26,7 @@ import com.cyberbits.defcon.data.entity.VolumeRecordEntity
         DedupRecordEntity::class, VolumeRecordEntity::class, CveRecordEntity::class,
     ],
     version = 3,
-    exportSchema = false,
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class DefconDatabase : RoomDatabase() {
@@ -38,17 +38,27 @@ abstract class DefconDatabase : RoomDatabase() {
     abstract fun cveRecordDao(): CveRecordDao
 
     companion object {
-        /** Adds content-based category tags (Tagger). Existing rows stay empty until backfill. */
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        /** v2 recorded when the driver article was published. */
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE defcon_history ADD COLUMN triggerArticlePublishedAt INTEGER")
+            }
+        }
+
+        /** v3 adds content-based category tags (Tagger). Existing rows stay empty until backfill. */
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE articles ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
             }
         }
 
+        internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+
         fun build(context: Context): DefconDatabase =
             Room.databaseBuilder(context, DefconDatabase::class.java, "defcon.db")
-                .addMigrations(MIGRATION_2_3)
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                .addMigrations(*MIGRATIONS)
+                // A missing migration must crash loudly, never wipe read state and history.
+                .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                 .build()
     }
 }

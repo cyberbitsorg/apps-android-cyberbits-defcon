@@ -1,6 +1,7 @@
 package com.cyberbits.defcon
 
 import android.content.Context
+import android.util.Log
 import com.cyberbits.defcon.data.ArticleRepository
 import com.cyberbits.defcon.data.CveRepository
 import com.cyberbits.defcon.data.DedupRepository
@@ -37,6 +38,7 @@ class AppContainer(val applicationContext: Context) {
             cves = cveRepository,
             settings = settingsRepository,
             notifier = notifier,
+            onError = { message, error -> Log.w("DefconFetch", message, error) },
         )
     }
 

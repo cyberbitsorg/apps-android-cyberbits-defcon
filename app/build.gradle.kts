@@ -32,7 +32,11 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    // Exported Room schemas double as fixtures for the migration tests.
+    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 }
+
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

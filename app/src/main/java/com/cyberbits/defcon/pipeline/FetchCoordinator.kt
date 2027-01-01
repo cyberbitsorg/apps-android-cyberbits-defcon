@@ -33,6 +33,8 @@ class FetchCoordinator(
     private val settings: SettingsRepository,
     private val notifier: DefconNotifier,
     private val fetcher: FeedFetcher = FeedFetcher(),
+    /** Receives per-feed failures; the pipeline stays Android-free, so it never logs itself. */
+    private val onError: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
     private val mutex = Mutex()
 
@@ -48,7 +50,7 @@ class FetchCoordinator(
         val recentTitles = dedup.recentTitles()
         val recentCves = cves.recentCVEs(now)
 
-        // 1b. One-time backfill: classify articles stored before the tags column existed.
+        // 1b. Backfill rows stored before the tags column existed (a no-op query once done).
         articles.backfillTags(Tagger::classifyTags)
 
         // 2. Fetch concurrently
@@ -57,11 +59,21 @@ class FetchCoordinator(
                 async(Dispatchers.IO) { fetcher.fetch(src) }
             }.awaitAll()
         }
+        // A failed feed is skipped rather than failing the whole cycle.
         val raw: List<RawArticle> = fetchResults.flatMap { res ->
-            val body = res.body ?: return@flatMap emptyList()
-            when (res.source.format) {
-                FeedSource.Format.WORDPRESS_JSON -> runCatching { FeedParser.parseWordPressJson(res.source, body) }.getOrDefault(emptyList())
-                else -> runCatching { FeedParser.parseXml(res.source, body) }.getOrDefault(emptyList())
+            val body = res.body ?: run {
+                onError("fetch failed for ${res.source}", res.error)
+                return@flatMap emptyList()
+            }
+            try {
+                if (res.source.format == FeedSource.Format.WORDPRESS_JSON) {
+                    FeedParser.parseWordPressJson(res.source, body)
+                } else {
+                    FeedParser.parseXml(res.source, body)
+                }
+            } catch (e: Exception) {
+                onError("parse failed for ${res.source}", e)
+                emptyList()
             }
         }
 
