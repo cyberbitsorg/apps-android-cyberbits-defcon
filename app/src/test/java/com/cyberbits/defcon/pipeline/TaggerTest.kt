@@ -2,6 +2,7 @@ package com.cyberbits.defcon.pipeline
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.Locale
 
 /** Ports of the docker news-aggregator tagger tests (test_tagger.py). */
 class TaggerTest {
@@ -120,5 +121,19 @@ class TaggerTest {
 
     @Test fun emptyInputReturnsFallbackTag() {
         assertEquals(listOf(Vocabulary.fallbackTag), Tagger.classifyTags("", ""))
+    }
+
+    @Test fun taggingDoesNotDependOnDeviceLocale() {
+        // Same text under a Turkish locale: capital I must not become dotless ı and drop matches.
+        val title = "Critical Infrastructure Hit By Ransomware In The Wild"
+        val summary = "The Gang Listed The Victim On Its Leak Site."
+        val expected = Tagger.classifyTags(title, summary)
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            assertEquals(expected, Tagger.classifyTags(title, summary))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }

@@ -1,5 +1,7 @@
 package com.cyberbits.defcon.pipeline
 
+import java.util.Locale
+
 /**
  * Content-based article tagging.
  *
@@ -30,8 +32,8 @@ object Tagger {
      * Articles matching nothing get the fallback tag so every article has at least one tag.
      */
     fun classifyTags(title: String, summary: String): List<String> {
-        val titleL = title.lowercase()
-        val summaryL = summary.lowercase()
+        val titleL = title.lowercase(Locale.ENGLISH)
+        val summaryL = summary.lowercase(Locale.ENGLISH)
 
         data class Ranked(val score: Int, val order: Int, val tag: String)
 
@@ -51,5 +53,5 @@ object Tagger {
 
     /** Count distinct keywords matched (a keyword repeated twice counts once). */
     private fun distinctMatches(regex: Regex, text: String): Int =
-        regex.findAll(text).mapTo(HashSet<String>()) { it.value.lowercase() }.size
+        regex.findAll(text).mapTo(HashSet<String>()) { it.value.lowercase(Locale.ENGLISH) }.size
 }
