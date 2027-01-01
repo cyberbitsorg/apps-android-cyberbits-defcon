@@ -53,6 +53,7 @@ import com.cyberbits.defcon.BuildConfig
 import com.cyberbits.defcon.data.AppearanceMode
 import com.cyberbits.defcon.ui.common.RelativeTime
 import com.cyberbits.defcon.ui.common.SectionHeader
+import com.cyberbits.defcon.ui.theme.DefconColors
 import com.cyberbits.defcon.ui.theme.adaptiveBackground
 import com.cyberbits.defcon.ui.theme.adaptiveSurface
 import com.cyberbits.defcon.ui.theme.colorHex
@@ -90,8 +91,7 @@ fun SettingsScreen(container: AppContainer) {
         LazyColumn(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
-                .background(adaptiveBackground()),
+                .fillMaxSize(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -120,7 +120,7 @@ fun SettingsScreen(container: AppContainer) {
                         Button(
                             onClick = { vm.refreshNow() },
                             enabled = !isRefreshing,
-                            colors = ButtonDefaults.textButtonColors(contentColor = colorHex("dc2626")),
+                            colors = ButtonDefaults.textButtonColors(contentColor = DefconColors.level2),
                         ) {
                             if (isRefreshing) {
                                 CircularProgressIndicator(modifier = Modifier.height(16.dp))
@@ -244,7 +244,6 @@ private fun <T> PickerRow(
                     selected = value == selected,
                     onClick = { onSelect(value) },
                 )
-                Spacer(Modifier.height(0.dp))
                 Text(optLabel, style = TextStyle(fontSize = 13.sp))
             }
         }

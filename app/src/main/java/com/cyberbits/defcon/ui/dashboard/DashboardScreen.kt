@@ -1,6 +1,5 @@
 package com.cyberbits.defcon.ui.dashboard
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,8 +66,7 @@ fun DashboardScreen(container: AppContainer, onSeverityTap: (Int) -> Unit) {
             onRefresh = { vm.refresh() },
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
-                .background(adaptiveBackground()),
+                .fillMaxSize(),
         ) {
             Column(
                 modifier = Modifier

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,9 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyberbits.defcon.data.entity.ArticleEntity
 import com.cyberbits.defcon.pipeline.Scorer
-import com.cyberbits.defcon.ui.common.SectionHeader
+import com.cyberbits.defcon.ui.common.WidgetCard
 import com.cyberbits.defcon.ui.theme.DefconColors
-import com.cyberbits.defcon.ui.theme.adaptiveSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
 
 /** Tappable severity bars — tap filters Articles tab. Mirrors iOS SeverityBreakdown. */
@@ -36,20 +36,15 @@ fun SeverityBreakdown(
     onSeverityTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val recent = articles.take(20)
-    val counts = IntArray(6)
-    for (a in recent) counts[Scorer.levelFromScore(a.defconScore).coerceIn(1, 5)]++
+    // Pure f(articles): recompute only when the article list changes, not on every recomposition.
+    val counts = remember(articles) {
+        IntArray(6).also { counts ->
+            for (a in articles.take(20)) counts[Scorer.levelFromScore(a.defconScore).coerceIn(1, 5)]++
+        }
+    }
     val maxCount = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(adaptiveSurface())
-            .padding(16.dp),
-    ) {
-        SectionHeader("Severity breakdown", tracking = 1f)
-        Spacer(Modifier.height(8.dp))
+    WidgetCard("Severity breakdown", modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().height(96.dp),
             verticalAlignment = Alignment.Bottom,
@@ -81,8 +76,8 @@ fun SeverityBreakdown(
                                 if (level == 1) Modifier.shadow(
                                     elevation = 4.dp,
                                     shape = shape,
-                                    ambientColor = androidx.compose.ui.graphics.Color(0xFFDC2626),
-                                    spotColor = androidx.compose.ui.graphics.Color(0xFFDC2626),
+                                    ambientColor = DefconColors.level2,
+                                    spotColor = DefconColors.level2,
                                 ) else Modifier
                             )
                             .clip(shape)

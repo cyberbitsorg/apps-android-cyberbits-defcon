@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyberbits.defcon.model.DefconStatus
 import com.cyberbits.defcon.model.Trend
-import com.cyberbits.defcon.ui.common.SectionHeader
+import com.cyberbits.defcon.ui.common.WidgetCard
 import com.cyberbits.defcon.ui.theme.DefconColors
 import com.cyberbits.defcon.ui.theme.adaptiveBorder
 import com.cyberbits.defcon.ui.theme.adaptiveSurface
@@ -44,16 +44,13 @@ fun ThreatIndicators(
         else -> "Stable" to textSecondary()
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(color.copy(alpha = 0.08f))
-            .border(1.dp, color.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-            .padding(16.dp),
+    WidgetCard(
+        "Threat Indicators",
+        modifier,
+        headerTracking = 1.5f,
+        headerSpacing = 12.dp,
+        tint = color,
     ) {
-        SectionHeader("Threat Indicators", tracking = 1.5f)
-        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Threat Level", "DEFCON $level", color, Modifier.weight(1f))
             StatCard("Score", "${((status?.score) ?: 0.0).toInt()}/100", color, Modifier.weight(1f))

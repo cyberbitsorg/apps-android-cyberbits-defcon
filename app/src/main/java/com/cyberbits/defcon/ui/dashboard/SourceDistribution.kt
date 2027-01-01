@@ -7,14 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,28 +25,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyberbits.defcon.data.entity.ArticleEntity
 import com.cyberbits.defcon.model.FeedSource
-import com.cyberbits.defcon.ui.common.SectionHeader
+import com.cyberbits.defcon.ui.common.WidgetCard
 import com.cyberbits.defcon.ui.theme.accentColor
-import com.cyberbits.defcon.ui.theme.adaptiveSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
 
 @Composable
 fun SourceDistribution(articles: List<ArticleEntity>, modifier: Modifier = Modifier) {
-    val counts = FeedSource.entries
-        .map { src -> src to articles.count { it.source == src } }
-        .filter { it.second > 0 }
-        .sortedBy { it.first.displayName }
+    // Pure f(articles): recompute only when the article list changes, not on every recomposition.
+    val counts = remember(articles) {
+        FeedSource.entries
+            .map { src -> src to articles.count { it.source == src } }
+            .filter { it.second > 0 }
+            .sortedBy { it.first.displayName }
+    }
     val total = counts.sumOf { it.second }.coerceAtLeast(1)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(adaptiveSurface())
-            .padding(16.dp),
-    ) {
-        SectionHeader("Source distribution", tracking = 1f)
-        Spacer(Modifier.height(8.dp))
+    WidgetCard("Source distribution", modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Donut
             Box(modifier = Modifier.size(80.dp), contentAlignment = Alignment.Center) {
