@@ -17,5 +17,8 @@ class Converters {
         if (value.isBlank()) emptyList() else json.decodeFromString(stringListSerializer, value)
 
     @TypeConverter fun feedSourceToString(value: FeedSource): String = value.name
-    @TypeConverter fun stringToFeedSource(value: String): FeedSource = FeedSource.valueOf(value)
+
+    @TypeConverter fun stringToFeedSource(value: String): FeedSource =
+        // A row written before an enum rename must not crash every read on existing installs.
+        FeedSource.entries.firstOrNull { it.name == value } ?: FeedSource.BLEEPING_COMPUTER
 }

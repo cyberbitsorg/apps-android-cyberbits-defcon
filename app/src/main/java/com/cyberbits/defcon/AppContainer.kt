@@ -45,9 +45,13 @@ class AppContainer(val applicationContext: Context) {
     /** Runs a fetch cycle, publishing refresh progress and status to [appState] for the UI. */
     suspend fun fetchPublishingState(): DefconStatus? {
         appState.isRefreshing.value = true
-        val status = fetchCoordinator.runFetchCycle()
-        appState.defconStatus.value = status
-        appState.isRefreshing.value = false
-        return status
+        try {
+            val status = fetchCoordinator.runFetchCycle()
+            appState.defconStatus.value = status
+            return status
+        } finally {
+            // Cleared on failure too, or every spinner stays stuck until process death.
+            appState.isRefreshing.value = false
+        }
     }
 }

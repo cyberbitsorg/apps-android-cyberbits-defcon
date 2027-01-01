@@ -28,7 +28,7 @@ import com.cyberbits.defcon.ui.theme.DefconColors
 import com.cyberbits.defcon.ui.theme.accentColor
 import com.cyberbits.defcon.ui.theme.adaptiveBorder
 import com.cyberbits.defcon.ui.theme.adaptiveSurface
-import com.cyberbits.defcon.ui.theme.colorHex
+import com.cyberbits.defcon.ui.theme.levelColorOnSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
 
 @Composable
@@ -72,7 +72,8 @@ fun FilterBar(
             Chip(
                 label = "DEF $level",
                 isSelected = severityFilter == level,
-                accentColor = DefconColors.colorForLevel(level),
+                // White DEFCON 1 would vanish on the light chip surface.
+                accentColor = levelColorOnSurface(level),
                 onClick = { onSeverity(if (severityFilter == level) null else level) },
             )
             Spacer(Modifier.width(8.dp))
@@ -84,7 +85,7 @@ fun FilterBar(
         Chip(
             label = "Unread",
             isSelected = unreadOnly,
-            accentColor = colorHex("22c55e"),
+            accentColor = DefconColors.level4,
             onClick = { onUnreadOnly(!unreadOnly) },
         )
     }
@@ -105,7 +106,7 @@ private fun Divider() {
 private fun Chip(
     label: String,
     isSelected: Boolean,
-    accentColor: Color = colorHex("dc2626"),
+    accentColor: Color = DefconColors.level2,
     onClick: () -> Unit,
 ) {
     Box(

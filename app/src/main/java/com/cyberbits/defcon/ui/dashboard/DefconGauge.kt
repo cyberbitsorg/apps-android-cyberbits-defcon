@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -36,16 +37,15 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import android.text.format.DateUtils
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cyberbits.defcon.model.DefconStatus
 import com.cyberbits.defcon.model.Trend
+import com.cyberbits.defcon.ui.common.RelativeTime
 import com.cyberbits.defcon.ui.common.SectionHeader
 import com.cyberbits.defcon.ui.theme.DefconColors
 import com.cyberbits.defcon.ui.theme.LocalDefconDarkTheme
-import com.cyberbits.defcon.ui.theme.adaptiveBorder
-import com.cyberbits.defcon.ui.theme.colorHex
+import com.cyberbits.defcon.ui.theme.levelColorOnSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
 import kotlin.math.cos
 import kotlin.math.sin
@@ -91,7 +91,7 @@ private fun TrendBadge(trend: Trend?, color: Color) {
         else -> Icons.AutoMirrored.Filled.ArrowForward to "STABLE"
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.height(14.dp))
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.padding(2.dp))
         Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -114,7 +114,7 @@ private fun DriverRow(status: DefconStatus?, color: Color) {
         }
     }
     val publishedAt = status?.breakdown?.triggerArticlePublishedAt
-    val age = publishedAt?.let { relativeAge(it) }
+    val age = publishedAt?.let { RelativeTime.format(it) }
     val mutedColor = textSecondary()
     Column {
         SectionHeader("Driver", tracking = 1f)
@@ -133,12 +133,6 @@ private fun DriverRow(status: DefconStatus?, color: Color) {
     }
 }
 
-private fun relativeAge(epochMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    return DateUtils.getRelativeTimeSpanString(
-        epochMillis, nowMillis, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE
-    ).toString()
-}
-
 @Composable
 private fun GaugeArc(level: Int, score: Double, modifier: Modifier) {
     val animatedScore by animateFloatAsState(score.toFloat(), tween(500), label = "scoreSweep")
@@ -146,16 +140,17 @@ private fun GaugeArc(level: Int, score: Double, modifier: Modifier) {
 
     val startDeg = 150.0
     val sweepDeg = 240.0
+    // DEFCON 5 → 1; the white DEFCON 1 arc needs the light-mode swap or it blends into the card.
     val segColors = listOf(
-        colorHex("3b82f6"), // 5
-        colorHex("22c55e"), // 4
-        colorHex("eab308"), // 3
-        colorHex("dc2626"), // 2
-        Color.White,        // 1
+        DefconColors.level5,
+        DefconColors.level4,
+        DefconColors.level3,
+        DefconColors.level2,
+        levelColorOnSurface(1),
     )
     val levelColor = DefconColors.colorForLevel(level)
     val needleColor = if (isDark) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.9f)
-    val levelDisplayColor = if (level == 1 && !isDark) colorHex("111827") else levelColor
+    val levelDisplayColor = levelColorOnSurface(level)
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxWidth().height(180.dp)) {

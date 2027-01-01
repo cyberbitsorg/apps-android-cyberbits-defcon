@@ -1,6 +1,5 @@
 package com.cyberbits.defcon.ui.articles
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,11 +27,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,11 +42,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.cyberbits.defcon.AppContainer
+import com.cyberbits.defcon.ui.common.openUrl
 import com.cyberbits.defcon.ui.theme.adaptiveBackground
 import com.cyberbits.defcon.ui.theme.adaptiveSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
@@ -70,15 +70,15 @@ fun ArticlesScreen(container: AppContainer) {
     val isRefreshing by container.appState.isRefreshing.collectAsState()
     val context = LocalContext.current
 
-    var searchVisible by remember { mutableStateOf(false) }
-    var currentPage by remember { mutableIntStateOf(1) }
+    var searchVisible by rememberSaveable { mutableStateOf(false) }
+    var currentPage by rememberSaveable { mutableIntStateOf(1) }
 
-    // Reset page when filters change
+    // Reset the page when filters change; clamp so a shrinking list can't point past the end.
     val filterKey = "${sourceFilter}|${severityFilter}|${unreadOnly}|${query}"
-    remember(filterKey) { currentPage = 1; filterKey }
-
+    LaunchedEffect(filterKey) { currentPage = 1 }
     val totalPages = ceil(articles.size.toDouble() / PAGE_SIZE).toInt().coerceAtLeast(1)
-    val pageArticles = articles.drop((currentPage - 1) * PAGE_SIZE).take(PAGE_SIZE)
+    val page = currentPage.coerceIn(1, totalPages)
+    val pageArticles = articles.drop((page - 1) * PAGE_SIZE).take(PAGE_SIZE)
     val allRead = articles.isNotEmpty() && articles.all { it.isRead }
 
     Scaffold(
@@ -109,8 +109,7 @@ fun ArticlesScreen(container: AppContainer) {
         Box(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize()
-                .background(adaptiveBackground()),
+                .fillMaxSize(),
         ) {
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
@@ -161,21 +160,19 @@ fun ArticlesScreen(container: AppContainer) {
                                     article = article,
                                     onClick = {
                                         vm.markRead(article.id)
-                                        val intent = Intent(Intent.ACTION_VIEW, article.url.toUri())
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        context.startActivity(intent)
+                                        openUrl(context, article.url)
                                     },
                                 )
                             }
                         }
                         if (articles.size > PAGE_SIZE) {
                             PaginationBar(
-                                currentPage = currentPage,
+                                currentPage = page,
                                 totalPages = totalPages,
                                 totalCount = articles.size,
                                 pageSize = PAGE_SIZE,
-                                onPrev = { if (currentPage > 1) currentPage-- },
-                                onNext = { if (currentPage < totalPages) currentPage++ },
+                                onPrev = { if (page > 1) currentPage = page - 1 },
+                                onNext = { if (page < totalPages) currentPage = page + 1 },
                             )
                         }
                     }

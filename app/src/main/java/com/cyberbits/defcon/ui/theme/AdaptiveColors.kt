@@ -50,3 +50,13 @@ fun textTertiary(): Color =
 
 /** Per-feed accent color (matches FeedSource.accentHex). */
 fun FeedSource.accentColor(): Color = colorHex(accentHex)
+
+/**
+ * Level colour for text and marks drawn on a surface. DEFCON 1 is white, which vanishes on a
+ * light card, so light mode swaps it for near-black.
+ */
+@Composable @ReadOnlyComposable
+fun levelColorOnSurface(level: Int): Color {
+    val levelColor = DefconColors.colorForLevel(level)
+    return if (level == 1 && !isDark()) Color(0xFF111827) else levelColor
+}

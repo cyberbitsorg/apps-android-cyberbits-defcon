@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,9 +35,9 @@ import com.cyberbits.defcon.pipeline.Scorer
 import com.cyberbits.defcon.ui.common.RelativeTime
 import com.cyberbits.defcon.ui.theme.DefconColors
 import com.cyberbits.defcon.ui.theme.LocalDefconDarkTheme
-import com.cyberbits.defcon.ui.theme.accentColor
 import com.cyberbits.defcon.ui.theme.adaptiveSurface
 import com.cyberbits.defcon.ui.theme.colorHex
+import com.cyberbits.defcon.ui.theme.levelColorOnSurface
 import com.cyberbits.defcon.ui.theme.textSecondary
 import com.cyberbits.defcon.ui.theme.textTertiary
 
@@ -66,8 +67,8 @@ fun ArticleRow(
 ) {
     val level = Scorer.levelFromScore(article.defconScore)
     val levelColor = DefconColors.colorForLevel(level)
+    val levelDisplayColor = levelColorOnSurface(level)
     val isDark = LocalDefconDarkTheme.current
-    val levelDisplayColor = if (level == 1 && !isDark) colorHex("111827") else levelColor
 
     Row(
         modifier = modifier
@@ -130,9 +131,10 @@ fun ArticleRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // Slate-300 fill, uniform across sources — matches docker fallback;
-                // DEFCON-level colored border conveys severity at a glance.
-                val badgeColor = colorHex("cbd5e1")
+                // Slate badge, uniform across sources — matches the docker fallback; the
+                // DEFCON-level border conveys severity. Slate-300 text is unreadable on a
+                // white card, so light mode uses slate-600.
+                val badgeColor = if (isDark) colorHex("cbd5e1") else colorHex("475569")
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
@@ -183,7 +185,7 @@ fun ArticleRow(
                         Icons.Filled.Check,
                         contentDescription = "Read",
                         tint = textTertiary(),
-                        modifier = Modifier.height(12.dp),
+                        modifier = Modifier.size(12.dp),
                     )
                 }
             }
