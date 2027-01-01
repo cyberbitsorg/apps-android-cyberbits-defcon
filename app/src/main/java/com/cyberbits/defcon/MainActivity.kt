@@ -16,12 +16,19 @@ class MainActivity : ComponentActivity() {
         val container = (application as DefconApp).container
         setContent { DefconRoot(container) }
 
+        // Re-derives the sticky level and publishes it; null (no articles) keeps the last status.
+        suspend fun publishStickyStatus() {
+            container.fetchCoordinator.tickStickyLevel()?.let {
+                container.appState.defconStatus.value = it
+            }
+        }
+
         lifecycleScope.launch {
             val now = System.currentTimeMillis()
             if (container.settingsRepository.needsRefresh(now)) {
                 container.fetchPublishingState()
             } else {
-                container.appState.defconStatus.value = container.fetchCoordinator.tickStickyLevel()
+                publishStickyStatus()
             }
             val interval = container.settingsRepository.current().refreshIntervalMinutes
             RefreshScheduler.schedule(applicationContext, interval)
@@ -29,11 +36,7 @@ class MainActivity : ComponentActivity() {
 
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                lifecycleScope.launch {
-                    container.fetchCoordinator.tickStickyLevel()?.let {
-                        container.appState.defconStatus.value = it
-                    }
-                }
+                lifecycleScope.launch { publishStickyStatus() }
             }
         })
     }

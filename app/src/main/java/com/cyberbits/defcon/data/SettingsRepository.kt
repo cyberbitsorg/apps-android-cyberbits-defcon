@@ -44,12 +44,13 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
+        val defaults = Settings()
         Settings(
-            appearance = AppearanceMode.from(prefs[Keys.appearance] ?: 0),
-            refreshIntervalMinutes = prefs[Keys.refreshIntervalMinutes] ?: 60,
-            defconNotificationsEnabled = prefs[Keys.defconNotificationsEnabled] ?: true,
-            notificationThreshold = prefs[Keys.notificationThreshold] ?: 3,
-            newArticleNotificationsEnabled = prefs[Keys.newArticleNotificationsEnabled] ?: true,
+            appearance = AppearanceMode.from(prefs[Keys.appearance] ?: defaults.appearance.value),
+            refreshIntervalMinutes = prefs[Keys.refreshIntervalMinutes] ?: defaults.refreshIntervalMinutes,
+            defconNotificationsEnabled = prefs[Keys.defconNotificationsEnabled] ?: defaults.defconNotificationsEnabled,
+            notificationThreshold = prefs[Keys.notificationThreshold] ?: defaults.notificationThreshold,
+            newArticleNotificationsEnabled = prefs[Keys.newArticleNotificationsEnabled] ?: defaults.newArticleNotificationsEnabled,
             lastRefreshedAt = prefs[Keys.lastRefreshedAt],
         )
     }

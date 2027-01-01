@@ -18,6 +18,9 @@ class DefconNotifier(private val context: Context) {
     companion object {
         const val CHANNEL_DEFCON_ALERTS = "defcon_alerts"
         const val CHANNEL_NEW_ARTICLES = "new_articles"
+
+        private const val ID_DEFCON_ALERTS = 1001
+        private const val ID_NEW_ARTICLES = 1002
     }
 
     init { ensureChannels() }
@@ -34,38 +37,42 @@ class DefconNotifier(private val context: Context) {
         context, Manifest.permission.POST_NOTIFICATIONS
     ) == PackageManager.PERMISSION_GRANTED
 
-    // canPost() guards POST_NOTIFICATIONS; lint can't trace the check through the helper.
-    @SuppressLint("MissingPermission")
+    // canPost() guards POST_NOTIFICATIONS; lint can't trace the check through post().
     fun postDefconLevel(level: Int, label: String) {
         if (!canPost()) return
-        val intent = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
+        post(
+            channel = CHANNEL_DEFCON_ALERTS,
+            id = ID_DEFCON_ALERTS,
+            icon = android.R.drawable.ic_dialog_alert,
+            title = "DEFCON $label",
+            text = "Level $level — tap to review",
         )
-        val n = NotificationCompat.Builder(context, CHANNEL_DEFCON_ALERTS)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("DEFCON $label")
-            .setContentText("Level $level — tap to review")
-            .setContentIntent(intent)
-            .setAutoCancel(true)
-            .build()
-        NotificationManagerCompat.from(context).notify(1001, n)
+    }
+
+    fun postNewArticles(count: Int) {
+        if (!canPost() || count <= 0) return
+        post(
+            channel = CHANNEL_NEW_ARTICLES,
+            id = ID_NEW_ARTICLES,
+            icon = android.R.drawable.ic_dialog_info,
+            title = "Cyberbits DEFCON",
+            text = "$count new article${if (count == 1) "" else "s"}",
+        )
     }
 
     @SuppressLint("MissingPermission")
-    fun postNewArticles(count: Int) {
-        if (!canPost() || count <= 0) return
+    private fun post(channel: String, id: Int, icon: Int, title: String, text: String) {
         val intent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(context, CHANNEL_NEW_ARTICLES)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Cyberbits DEFCON")
-            .setContentText("$count new article${if (count == 1) "" else "s"}")
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(icon)
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(intent)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(1002, n)
+        NotificationManagerCompat.from(context).notify(id, n)
     }
 }

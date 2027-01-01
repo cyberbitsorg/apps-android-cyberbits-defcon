@@ -1,14 +1,11 @@
 package com.cyberbits.defcon.model
 
+/** Driver-article details shown under the gauge. */
 data class DefconBreakdown(
-    val weightedMax: Double,            // 0–100
-    val volumeBonus: Double,            // 0–10
     val triggerLabel: String? = null,   // e.g. "Active Exploitation" (filled in by FetchCoordinator)
     val triggerArticleTitle: String? = null,
     val triggerArticlePublishedAt: Long? = null,
-) {
-    val total: Double get() = (weightedMax + volumeBonus).coerceAtMost(100.0)
-}
+)
 
 data class DefconStatus(
     val score: Double,

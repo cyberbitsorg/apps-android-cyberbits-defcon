@@ -23,11 +23,6 @@ class DefconRepository(
 
     suspend fun latestHistory(): DefconHistoryEntity? = historyDao.latest()
 
-    suspend fun history(hours: Int = 24, now: Long = System.currentTimeMillis()): List<DefconHistoryEntity> {
-        val sinceMs = now - hours.toLong() * 3600L * 1000L
-        return historyDao.since(sinceMs)
-    }
-
     suspend fun insertHistory(entity: DefconHistoryEntity) = historyDao.insert(entity)
 
     /**
@@ -47,8 +42,6 @@ class DefconRepository(
             else -> Trend.STABLE
         }
         val breakdown = DefconBreakdown(
-            weightedMax = latest.weightedMax,
-            volumeBonus = latest.volumeBonus,
             triggerLabel = latest.triggerRaw,
             triggerArticleTitle = latest.triggerArticleTitle,
             triggerArticlePublishedAt = latest.triggerArticlePublishedAt,
