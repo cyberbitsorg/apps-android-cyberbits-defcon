@@ -4,6 +4,7 @@ import com.cyberbits.defcon.model.FeedSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.xml.sax.SAXParseException
 
 class FeedParserTest {
     private fun load(name: String): String =
@@ -32,5 +33,16 @@ class FeedParserTest {
         assertEquals("WP Title 1 & more", items[0].title)
         assertEquals("101", items[0].guid)
         assertTrue(items[0].summary.contains("WP excerpt one"))
+    }
+
+    @Test fun refusesDoctypeAndExternalEntities() {
+        // No feed carries a DTD; a DOCTYPE is rejected before any entity can be resolved or expanded.
+        val body = """
+            <?xml version="1.0"?><!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+            <rss version="2.0"><channel><item><title>&xxe;</title><link>https://example.com/x</link>
+            <guid>https://example.com/x</guid><pubDate>Tue, 10 Sep 2024 12:00:00 +0000</pubDate></item></channel></rss>
+        """.trimIndent()
+        val error = runCatching { FeedParser.parseXml(FeedSource.HACKREAD, body) }.exceptionOrNull()
+        assertTrue("expected SAXParseException, got $error", error is SAXParseException)
     }
 }

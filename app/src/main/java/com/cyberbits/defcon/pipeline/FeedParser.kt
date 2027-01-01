@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
-import java.io.ByteArrayInputStream
 import java.io.StringReader
 import java.text.SimpleDateFormat
 import java.time.OffsetDateTime
@@ -33,9 +32,11 @@ object FeedParser {
         val handler = FeedHandler(source)
         val factory = SAXParserFactory.newInstance().apply {
             isNamespaceAware = false
+            enableIfSupported(DISALLOW_DOCTYPE_DECL)
+            enableIfSupported(FEATURE_SECURE_PROCESSING)
         }
         val parser = factory.newSAXParser()
-        parser.parse(ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), handler)
+        parser.parse(InputSource(StringReader(body)), handler)
         return handler.articles
     }
 
@@ -169,6 +170,22 @@ object FeedParser {
             }
             current = ""
         }
+    }
+}
+
+private const val DISALLOW_DOCTYPE_DECL = "http://apache.org/xml/features/disallow-doctype-decl"
+private const val FEATURE_SECURE_PROCESSING = "http://javax.xml.XMLConstants/feature/secure-processing"
+
+/**
+ * Feeds never carry a DTD, so refusing DOCTYPE blocks external entities and entity-expansion
+ * bombs outright. Best effort: Android's Expat parser does not know these Xerces features,
+ * which is why [FeedHandler.resolveEntity] stays as the second line of defence.
+ */
+private fun SAXParserFactory.enableIfSupported(feature: String) {
+    try {
+        setFeature(feature, true)
+    } catch (_: Exception) {
+        // Not supported by this platform's parser.
     }
 }
 
