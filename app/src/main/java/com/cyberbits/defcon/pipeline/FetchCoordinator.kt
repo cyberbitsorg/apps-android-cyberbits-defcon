@@ -89,13 +89,13 @@ class FetchCoordinator(
             val fp = Deduplicator.fingerprint(article.title)
             if (fp in acceptedFps) continue
             if (fp in existingFingerprints) continue
-            val survivors = Deduplicator.deduplicate(
-                incoming = listOf(article),
-                existingFingerprints = emptySet(),
-                recentTitles = corpusTitles,
-                recentCves = seenCves,
-            )
-            if (survivors.isEmpty()) continue
+            if (Deduplicator.isDuplicate(
+                    article,
+                    existingFingerprints = emptySet(),
+                    recentTitles = corpusTitles,
+                    recentCves = seenCves,
+                )
+            ) continue
             acceptedFps += fp
             corpusTitles += article.title
             val articleCves = Deduplicator.extractCVEs("${article.title} ${article.summary}")
@@ -108,14 +108,15 @@ class FetchCoordinator(
         // 4. Score, tag + store
         for ((idx, article) in unique.withIndex()) {
             val s = Scorer.computeArticleScore(article.title, article.summary)
+            val fp = Deduplicator.fingerprint(article.title)
             articles.upsert(
                 raw = article,
                 score = s.score,
                 triggerRaw = s.trigger?.name,
-                fingerprint = Deduplicator.fingerprint(article.title),
+                fingerprint = fp,
                 tags = Tagger.classifyTags(article.title, article.summary),
             )
-            dedup.record(Deduplicator.fingerprint(article.title), article.title, now)
+            dedup.record(fp, article.title, now)
             cves.recordAll(acceptedCvesPerArticle[idx], now)
         }
 

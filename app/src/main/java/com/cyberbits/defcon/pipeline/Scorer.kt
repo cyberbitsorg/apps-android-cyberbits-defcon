@@ -1,5 +1,6 @@
 package com.cyberbits.defcon.pipeline
 
+import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -9,11 +10,7 @@ import kotlin.math.round
 data class ArticleScoreResult(
     val score: Double,
     val trigger: TriggerType?,
-    val trackA: Double,
-    val trackB: Double,
     val cve: Double,
-    val impact: Double,
-    val keywords: Double,
 )
 
 /** Result of computing the global DEFCON score (v2). */
@@ -62,15 +59,17 @@ object Scorer {
     // MARK: - Per-article (v2)
 
     fun computeArticleScore(title: String, summary: String): ArticleScoreResult {
-        val text = "$title $summary".lowercase()
+        // Pinned on purpose: under a Turkish device locale a capital I lowercases to dotless ı,
+        // and every keyword or trigger containing an "i" silently stops matching.
+        val text = "$title $summary".lowercase(Locale.ENGLISH)
         if (text.trim().isEmpty()) {
-            return ArticleScoreResult(0.0, null, 0.0, 0.0, 0.0, 0.0, 0.0)
+            return ArticleScoreResult(0.0, null, 0.0)
         }
 
         val (cve, impact, keywords) = trackBUnclamped(text)
 
         // Title keyword bonus
-        val titleRaw = keywordRaw(title.lowercase())
+        val titleRaw = keywordRaw(title.lowercase(Locale.ENGLISH))
         val titleBoost = min(titleRaw.toDouble() / 8.0, 1.0) * 20.0
 
         val trackBUnc = cve + impact + keywords + titleBoost
@@ -83,35 +82,27 @@ object Scorer {
             trackB *= 0.5
         }
 
-        var triggerMatch = Triggers.detect(text)
-        if (triggerMatch != null && isNewsletter) {
-            triggerMatch = null
+        var detected = Triggers.detect(text)
+        if (detected != null && isNewsletter) {
+            detected = null
         }
 
-        if (triggerMatch != null) {
-            val base = triggerMatch.trigger.baseScore
+        if (detected != null) {
+            val base = detected.baseScore
             val bonus = min(trackBUnc, 10.0)
             val trackA = min(base + bonus, 100.0)
             val final = max(trackA, trackB)
             return ArticleScoreResult(
                 score = round2(final),
-                trigger = triggerMatch.trigger,
-                trackA = round2(trackA),
-                trackB = round2(trackB),
+                trigger = detected,
                 cve = round2(cve),
-                impact = round2(impact),
-                keywords = round2(keywords),
             )
         }
 
         return ArticleScoreResult(
             score = round2(trackB),
             trigger = null,
-            trackA = 0.0,
-            trackB = round2(trackB),
             cve = round2(cve),
-            impact = round2(impact),
-            keywords = round2(keywords),
         )
     }
 
@@ -210,7 +201,6 @@ object Scorer {
         return Triple(cveScore, impactScore, keywordScore)
     }
 
-    private const val cveIdPattern = """\bCVE[-–— ]?\d{4}[-–— ]?\d{3,}\b"""
     private val severityWords: List<Pair<String, Double>> = listOf(
         "critical" to 9.0,
         "high" to 7.0,
@@ -236,7 +226,7 @@ object Scorer {
         if (cachedRegex("""\bmax(?:imum)?\s+severity\b""").containsMatchIn(text)) return 9.0
 
         // 2) CVE id + severity word co-occurrence
-        if (cachedRegex(cveIdPattern).containsMatchIn(text)) {
+        if (Deduplicator.CVE_REGEX.containsMatchIn(text)) {
             val matched = severityWords
                 .filter { cachedRegex("""\b${it.first}\b""").containsMatchIn(text) }
                 .map { it.second }

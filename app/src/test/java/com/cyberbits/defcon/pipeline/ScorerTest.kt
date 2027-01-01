@@ -3,6 +3,7 @@ package com.cyberbits.defcon.pipeline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class ScorerTest {
 
@@ -191,5 +192,17 @@ class ScorerTest {
         val window = listOf(Scorer.WindowArticle("a", 50.0, null, now))
         val r = Scorer.computeGlobalScore(window, newCount = 3, baseline = 0.5, now = now, windowHours = 48.0)
         assertEquals(0.0, r.volumeBonus, 0.001)
+    }
+
+    @Test fun scoringDoesNotDependOnDeviceLocale() {
+        // Turkish lowercases a capital I to dotless ı: "In The Wild" must still hit the trigger.
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+            val r = Scorer.computeArticleScore("Critical Zero-Day Actively Exploited In The Wild", "")
+            assertEquals(TriggerType.ACTIVE_EXPLOITATION, r.trigger)
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }

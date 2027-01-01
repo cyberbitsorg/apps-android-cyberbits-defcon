@@ -27,7 +27,6 @@ object Deduplicator {
     const val JACCARD_THRESHOLD: Double = 0.28
     const val TFIDF_THRESHOLD: Double = 0.45
     const val MIN_TOKEN_LENGTH: Int = 3
-    const val DEDUP_WINDOW: Int = 300
 
     private val STOP_WORDS: Set<String> = setOf(
         "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with",
@@ -66,7 +65,9 @@ object Deduplicator {
     )
 
     // CVE-2024-1234, CVE-2024-12345, CVE 2024 12345 (incl. en/em dashes & spaces).
-    private val CVE_REGEX = Regex("""\bCVE[-–— ]?(\d{4})[-–— ]?(\d{3,7})\b""", RegexOption.IGNORE_CASE)
+    // Canonical for the whole app — Scorer and the RecentCVEs widget reuse it (iOS does the
+    // same via Deduplicator.cvePattern), so the bounds can never drift apart again.
+    val CVE_REGEX = Regex("""\bCVE[-–— ]?(\d{4})[-–— ]?(\d{3,7})\b""", RegexOption.IGNORE_CASE)
 
     // Quoted phrases — straight + curly single/double quotes. Content ≥ 4 chars.
     // Quote chars: ' " ' ' " "
@@ -131,33 +132,15 @@ object Deduplicator {
     }
 
     /**
-     * Deduplicate `incoming` against the given state.
-     * Survivors are returned in input order. A surviving article does NOT
-     * get added to the recent set within a single call (iOS semantics).
+     * True when [article] duplicates already-seen news: exact fingerprint (L1), shared
+     * CVE (L1b), shared quoted phrase / actor / vendor-product (L0), or near-identical
+     * title (L2-J Jaccard, L2-T TF-IDF). Mirrors iOS `isDuplicate`.
      */
-    fun deduplicate(
-        incoming: List<RawArticle>,
-        existingFingerprints: Set<String>,
-        recentTitles: List<String>,
-        recentCves: Set<String> = emptySet(),
-    ): List<RawArticle> {
-        if (incoming.isEmpty()) return emptyList()
-        val out = ArrayList<RawArticle>(incoming.size)
-        for (article in incoming) {
-            if (!isDuplicate(article, existingFingerprints, recentTitles, recentCves)) {
-                out += article
-            }
-        }
-        return out
-    }
-
-    // MARK: - Internals
-
-    private fun isDuplicate(
+    fun isDuplicate(
         article: RawArticle,
         existingFingerprints: Set<String>,
         recentTitles: List<String>,
-        recentCves: Set<String>,
+        recentCves: Set<String> = emptySet(),
     ): Boolean {
         val fp = fingerprint(article.title)
         if (fp in existingFingerprints) return true

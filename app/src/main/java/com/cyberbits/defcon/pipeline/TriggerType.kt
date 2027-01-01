@@ -15,5 +15,3 @@ enum class TriggerType(val rawValue: String, val baseScore: Double, val label: S
         fun fromRaw(raw: String?): TriggerType? = entries.firstOrNull { it.rawValue == raw }
     }
 }
-
-data class TriggerMatch(val trigger: TriggerType, val matchedText: String)

@@ -21,7 +21,7 @@ object Triggers {
      * HackerOne) exclude active_exploitation, kev_addition, ceiling_cvss,
      * critical_scope_vuln and public_exploit.
      */
-    fun detect(text: String): TriggerMatch? {
+    fun detect(text: String): TriggerType? {
         val contest = isContestContext(text)
         for (trigger in precedence) {
             if (contest && (trigger == TriggerType.ACTIVE_EXPLOITATION ||
@@ -31,9 +31,8 @@ object Triggers {
                             trigger == TriggerType.PUBLIC_EXPLOIT)) {
                 continue
             }
-            val matched = match(trigger, text)
-            if (matched != null) {
-                return TriggerMatch(trigger, matched)
+            if (matches(trigger, text)) {
+                return trigger
             }
         }
         return null
@@ -88,17 +87,13 @@ object Triggers {
     private val breachScaleCommaPattern =
         """\b\d{1,3}(?:,\d{3})+\s+(users|records|emails|accounts|customers|people|schools|patients|students|employees|individuals|organizations|repos|repositories|packages|codebases?)\b"""
 
-    private val criticalSectorPattern: String
-        get() {
-            val esc = Vocabulary.criticalSectors.joinToString("|") { Regex.escape(it) }
-            return """\b(""" + esc + """)\b"""
-        }
+    /** `\b(word1|word2|…)\b` — the alternations below are built once, not per access. */
+    private fun wordAlternation(words: List<String>): String =
+        """\b(""" + words.joinToString("|") { Regex.escape(it) } + """)\b"""
 
-    private val threatActorPattern: String
-        get() {
-            val esc = Vocabulary.threatActors.joinToString("|") { Regex.escape(it) }
-            return """\b(""" + esc + """)\b"""
-        }
+    private val criticalSectorPattern by lazy { wordAlternation(Vocabulary.criticalSectors) }
+
+    private val threatActorPattern by lazy { wordAlternation(Vocabulary.threatActors) }
 
     private val aptHintsPattern = """\b(apt|nation[- ]state|state[- ]sponsored)\b"""
     private val aptVerbPattern = """\b(campaign|targets|targeting|espionage|breach)\b"""
@@ -117,11 +112,7 @@ object Triggers {
 
     private val malwareNounPattern = """\b(stealer|infostealer|info-stealer|loader|dropper|keylogger|rat|malware)\b"""
 
-    private val knownStealerPattern: String
-        get() {
-            val esc = Vocabulary.knownStealers.joinToString("|") { Regex.escape(it) }
-            return """\b(""" + esc + """)\b"""
-        }
+    private val knownStealerPattern by lazy { wordAlternation(Vocabulary.knownStealers) }
 
     private val campaignVerbPattern = """\b(targeting|deploys?|distributes?|spreads?|drops?|delivers?|campaign|infects?|infecting)\b"""
 
@@ -159,71 +150,59 @@ object Triggers {
 
     // MARK: - Detection
 
-    private fun match(trigger: TriggerType, text: String): String? {
+    private fun matches(trigger: TriggerType, text: String): Boolean {
         when (trigger) {
             TriggerType.ACTIVE_EXPLOITATION -> {
                 for (pattern in activeExploitationPatterns) {
-                    val matches = cachedRegex(pattern).findAll(text)
-                    for (m in matches) {
+                    for (m in cachedRegex(pattern).findAll(text)) {
                         if (!isNegated(text, m.range.first, m.range.last + 1)) {
-                            return m.value
+                            return true
                         }
                     }
                 }
-                return null
+                return false
             }
 
             TriggerType.KEV_ADDITION -> {
                 for (pattern in kevPatterns) {
-                    val m = cachedRegex(pattern).find(text)
-                    if (m != null) return m.value
+                    if (cachedRegex(pattern).containsMatchIn(text)) return true
                 }
-                return null
+                return false
             }
 
             TriggerType.CONFIRMED_BREACH -> {
-                val verb = cachedRegex(breachVerbPattern).find(text) ?: return null
-                val hasScale =
-                    cachedRegex(breachScaleMillionsPattern).containsMatchIn(text) ||
+                if (!cachedRegex(breachVerbPattern).containsMatchIn(text)) return false
+                return cachedRegex(breachScaleMillionsPattern).containsMatchIn(text) ||
                     cachedRegex(breachScaleNumericPattern).containsMatchIn(text) ||
                     cachedRegex(breachScaleCommaPattern).containsMatchIn(text) ||
                     cachedRegex(criticalSectorPattern).containsMatchIn(text)
-                if (!hasScale) return null
-                return verb.value
             }
 
             TriggerType.APT_CAMPAIGN -> {
-                val hint = cachedRegex(aptHintsPattern).find(text)
-                    ?: cachedRegex(threatActorPattern).find(text)
-                    ?: return null
-                if (!cachedRegex(aptVerbPattern).containsMatchIn(text)) return null
-                val hasTarget =
-                    cachedRegex(criticalSectorPattern).containsMatchIn(text) ||
+                val hasHint = cachedRegex(aptHintsPattern).containsMatchIn(text) ||
+                    cachedRegex(threatActorPattern).containsMatchIn(text)
+                if (!hasHint) return false
+                if (!cachedRegex(aptVerbPattern).containsMatchIn(text)) return false
+                return cachedRegex(criticalSectorPattern).containsMatchIn(text) ||
                     cachedRegex(aptBreachVerbPattern).containsMatchIn(text)
-                if (!hasTarget) return null
-                return hint.value
             }
 
             TriggerType.CRITICAL_SCOPE_VULN -> {
-                val vuln = cachedRegex(vulnKeywordPattern).find(text) ?: return null
-                if (!hasScopeAmplifier(text)) return null
-                return vuln.value
+                if (!cachedRegex(vulnKeywordPattern).containsMatchIn(text)) return false
+                return hasScopeAmplifier(text)
             }
 
-            TriggerType.CEILING_CVSS -> {
-                val m = cachedRegex(ceilingCvssPattern).find(text) ?: return null
-                return m.value
-            }
+            TriggerType.CEILING_CVSS ->
+                return cachedRegex(ceilingCvssPattern).containsMatchIn(text)
 
             TriggerType.SUPPLY_CHAIN_COMPROMISE -> {
-                val artifact = cachedRegex(supplyChainArtifactPattern).find(text) ?: return null
-                if (!cachedRegex(supplyChainBadnessPattern).containsMatchIn(text)) return null
-                if (!cachedRegex(supplyChainScalePattern).containsMatchIn(text)) return null
-                return artifact.value
+                if (!cachedRegex(supplyChainArtifactPattern).containsMatchIn(text)) return false
+                if (!cachedRegex(supplyChainBadnessPattern).containsMatchIn(text)) return false
+                return cachedRegex(supplyChainScalePattern).containsMatchIn(text)
             }
 
             TriggerType.PUBLIC_EXPLOIT -> {
-                if (!cachedRegex(exploitVulnIndicatorPattern).containsMatchIn(text)) return null
+                if (!cachedRegex(exploitVulnIndicatorPattern).containsMatchIn(text)) return false
                 for (pattern in publicExploitReleasePatterns) {
                     for (m in cachedRegex(pattern).findAll(text)) {
                         // Pre-window negation ("no public exploit") + intra-span negation
@@ -231,18 +210,17 @@ object Triggers {
                         val pre = text.substring(maxOf(0, m.range.first - 30), m.range.first)
                         if (cachedRegex(negationPattern).containsMatchIn(pre)) continue
                         if (cachedRegex(negationPattern).containsMatchIn(m.value)) continue
-                        return m.value
+                        return true
                     }
                 }
-                return null
+                return false
             }
 
             TriggerType.MALWARE_CAMPAIGN -> {
-                val noun = cachedRegex(malwareNounPattern).find(text)
-                    ?: cachedRegex(knownStealerPattern).find(text)
-                    ?: return null
-                if (!cachedRegex(campaignVerbPattern).containsMatchIn(text)) return null
-                return noun.value
+                val hasNoun = cachedRegex(malwareNounPattern).containsMatchIn(text) ||
+                    cachedRegex(knownStealerPattern).containsMatchIn(text)
+                if (!hasNoun) return false
+                return cachedRegex(campaignVerbPattern).containsMatchIn(text)
             }
         }
     }
