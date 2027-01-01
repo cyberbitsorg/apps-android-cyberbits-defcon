@@ -42,7 +42,8 @@ class ArticleDaoTest {
 
     @Test fun backfillQueriesFindAndUpdateEmptyTags() = runTest {
         val dao = db.articleDao()
-        dao.insertAll(listOf(art("b1", ts = 1000), art("b2", ts = 2000)))
+        // Rows stored before the tags column existed carry an empty list, never the fallback tag.
+        dao.insertAll(listOf(art("b1", ts = 1000), art("b2", ts = 2000)).map { it.copy(tags = emptyList()) })
         assertEquals(2, dao.withEmptyTags().size)
         dao.updateTags("b1", listOf("ransomware", "attacks"))
         val pending = dao.withEmptyTags()
